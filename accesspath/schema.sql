@@ -1,6 +1,7 @@
 CREATE EXTENSION IF NOT EXISTS postgis;
 
-DROP TABLE IF EXISTS reports, edges, nodes;
+-- "public." matters: the postgis Docker image has a table of its own called tiger.edges.
+DROP TABLE IF EXISTS public.reports, public.edges, public.nodes;
 
 CREATE TABLE nodes (
     id       bigint PRIMARY KEY,            -- OpenStreetMap node id

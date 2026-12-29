@@ -82,3 +82,29 @@ def test_recovers_from_a_lost_database_connection(call):
         conn.execute("SELECT pg_terminate_backend(pg_backend_pid())")
     assert go(call)[0] in (200, 503)
     assert go(call)[0] == 200
+
+
+def test_import_leaves_other_schemas_alone(town):
+    """The postgis Docker image ships its own tiger.edges, on the search path."""
+    import uuid
+    from pathlib import Path
+
+    import psycopg
+    from conftest import DB
+
+    from accesspath.importer import load
+    name = f"ap_test_{uuid.uuid4().hex[:8]}"
+    with psycopg.connect(DB, autocommit=True) as c:
+        c.execute(f"CREATE DATABASE {name}")
+        c.execute(f"ALTER DATABASE {name} SET search_path = public, tiger")
+    try:
+        with psycopg.connect(DB.rsplit("/", 1)[0] + "/" + name) as c:
+            c.execute("CREATE SCHEMA tiger; CREATE TABLE tiger.edges (keep int); INSERT INTO tiger.edges VALUES (1)")
+            c.commit()
+            for _ in range(2):  # a first import, then one over an older map
+                load(str(Path(__file__).with_name("town.osm")), c)
+            assert c.execute("SELECT keep FROM tiger.edges").fetchall() == [(1,)]
+            assert c.execute("SELECT count(*) FROM public.edges").fetchone()[0] > 0
+    finally:
+        with psycopg.connect(DB, autocommit=True) as c:
+            c.execute(f"DROP DATABASE {name} WITH (FORCE)")
