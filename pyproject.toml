@@ -1,0 +1,25 @@
+[project]
+name = "accesspath"
+version = "0.1.0"
+description = "Walking routes that a wheelchair can actually use"
+requires-python = ">=3.12"
+dependencies = ["psycopg[binary]>=3.2"]
+
+[project.optional-dependencies]
+import = ["osmium>=4"]
+dev = ["osmium>=4", "pytest>=8", "ruff>=0.6"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["accesspath"]
+package-data = { accesspath = ["*.sql"] }
+
+[tool.ruff]
+line-length = 120
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]

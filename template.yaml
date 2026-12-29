@@ -1,0 +1,28 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: AccessPath routing API (Lambda + HTTP API). Bring your own PostgreSQL with PostGIS.
+
+Parameters:
+  DatabaseUrl: {Type: String, NoEcho: true, Description: "postgresql://... with sslmode=require"}
+  ReportKey: {Type: String, NoEcho: true, MinLength: 16, Description: Secret needed to file reports}
+
+Resources:
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings: {ThrottlingRateLimit: 20, ThrottlingBurstLimit: 40}
+  Function:
+    Type: AWS::Serverless::Function
+    Metadata: {Dockerfile: Dockerfile, DockerContext: ., DockerBuildTarget: lambda}
+    Properties:
+      PackageType: Image
+      MemorySize: 1769   # one full CPU; the search is limited by CPU
+      Timeout: 20
+      Environment: {Variables: {DATABASE_URL: !Ref DatabaseUrl, REPORT_KEY: !Ref ReportKey}}
+      Events:
+        Route: {Type: HttpApi, Properties: {ApiId: !Ref Api, Method: GET, Path: /route}}
+        ListReports: {Type: HttpApi, Properties: {ApiId: !Ref Api, Method: GET, Path: /reports}}
+        FileReport: {Type: HttpApi, Properties: {ApiId: !Ref Api, Method: POST, Path: /reports}}
+
+Outputs:
+  Url: {Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com"}

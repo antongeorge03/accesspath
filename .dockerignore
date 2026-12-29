@@ -1,0 +1,9 @@
+.git
+mobile
+tests
+bench
+docs
+**/__pycache__
+*.egg-info
+.venv
+.aws-sam

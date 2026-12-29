@@ -1,0 +1,48 @@
+{
+  "machine": {
+    "cpus": 2,
+    "python": "3.13.18"
+  },
+  "map": {
+    "nodes": 61480,
+    "edges": 82396,
+    "edges_impassable_for_wheelchairs": 1608
+  },
+  "requests": {
+    "count": 500,
+    "status_codes": {
+      "200": 500
+    },
+    "ms": {
+      "p50": 25.2,
+      "p95": 80.6,
+      "p99": 136.4
+    },
+    "load_graph_ms": 406
+  },
+  "search": {
+    "pairs": 200,
+    "different_cost_from_dijkstra": 0,
+    "a_star_ms": {
+      "p50": 16.5,
+      "p95": 67.3,
+      "p99": 86.6
+    },
+    "dijkstra_ms": {
+      "p50": 77.8,
+      "p95": 168.5,
+      "p99": 191.8
+    },
+    "a_star_nodes_explored": 6909.5,
+    "dijkstra_nodes_explored": 30420.5
+  },
+  "nearest_street_query": {
+    "without_index_ms": 21.93,
+    "with_index_ms": 0.25
+  },
+  "accessibility": {
+    "pairs": 500,
+    "shortest_walking_routes_a_wheelchair_cannot_use": 345,
+    "extra_distance_of_accessible_route_median": 0.0281
+  }
+}

@@ -1,0 +1,30 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment: {POSTGRES_PASSWORD: "${DB_PASSWORD:?set DB_PASSWORD}"}
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U postgres
+      interval: 2s
+      retries: 60
+
+  # Loads the map, then exits. Runs on every start, which also clears old reports.
+  import:
+    build: {context: ., target: local}
+    command: python -m accesspath.importer /maps/leipzig.osm.pbf
+    environment: &env
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db:5432/postgres
+    depends_on: {db: {condition: service_healthy}}
+
+  api:
+    build: {context: ., target: local}
+    environment: {<<: *env, HOST: 0.0.0.0, REPORT_KEY: "${REPORT_KEY:-}"}
+    ports: ["127.0.0.1:8020:8020"]
+    depends_on: {import: {condition: service_completed_successfully}}
+    healthcheck:
+      test: python -c "import urllib.request as u; u.urlopen('http://localhost:8020/reports', timeout=3)"
+      interval: 3s
+      retries: 20
+
+volumes:
+  data:

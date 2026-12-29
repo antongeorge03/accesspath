@@ -1,0 +1,53 @@
+name: ci
+on: [push, pull_request]
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgis/postgis:16-3.4
+        env: {POSTGRES_PASSWORD: postgres}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -h 127.0.0.1" --health-interval 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -e ".[dev]" cfn-lint
+      - run: ruff check .
+      - run: cfn-lint template.yaml
+      - run: pytest -q
+
+  mobile:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: mobile}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json}
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx expo export -p web
+
+  docker:
+    runs-on: ubuntu-latest
+    env: {DB_PASSWORD: ci-only, REPORT_KEY: ci-only}
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach
+      - name: Route across Leipzig, step-free
+        run: |
+          curl -sf --retry 30 --retry-delay 1 --retry-all-errors 'localhost:8020/route?from=51.3445,12.3815&to=51.3388,12.3806' | tee route.json | jq -e '.metres > 500'
+      - name: The Lambda image gives the same answer
+        run: |
+          docker build --target lambda -t accesspath-lambda .
+          net=$(docker inspect "$(docker compose ps -q db)" -f '{{range $k, $_ := .NetworkSettings.Networks}}{{$k}}{{end}}')
+          docker run -d --name fn --network "$net" -p 9000:8080 \
+            -e DATABASE_URL="postgresql://postgres:$DB_PASSWORD@db:5432/postgres" accesspath-lambda
+          curl -sf --retry 30 --retry-delay 1 --retry-all-errors localhost:9000/2015-03-31/functions/function/invocations -d \
+            '{"routeKey":"GET /route","queryStringParameters":{"from":"51.3445,12.3815","to":"51.3388,12.3806"}}' \
+            | jq -e '.body | fromjson' > lambda.json
+          diff <(jq -S . route.json) <(jq -S . lambda.json)
+      - if: failure()
+        run: docker compose logs; docker logs fn || true
