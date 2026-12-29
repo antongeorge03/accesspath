@@ -6,6 +6,8 @@ RUN pip install --no-cache-dir .
 CMD ["accesspath.api.handler"]
 
 FROM python:3.13-slim AS local
+# Create the folder first: ADD would otherwise give it the file's permissions, and nobody could open it.
+WORKDIR /maps
 # A map of Leipzig used as a test file by GraphHopper, pinned by commit and checksum.
 # Map data (c) OpenStreetMap contributors, ODbL.
 ADD --chmod=644 --checksum=sha256:8e4dc5895a02fe738da257406c88db49ceb63be81ffcf8599a3619bc885b69a2 \
